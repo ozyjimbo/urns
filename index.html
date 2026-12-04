@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>3D Memorial Urn &amp; Hourglass Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; display: flex; height: 100vh; background: #0f172a; color: #f8fafc; overflow: hidden; }
+    #sidebar { width: 375px; background: #1e293b; border-right: 1px solid #334155; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    h1 { font-size: 1.05rem; margin: 0; color: #38bdf8; }
+    .sub { font-size: 0.78rem; color: #94a3b8; margin: 2px 0 4px; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .card h2 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #93c5fd; margin: 0 0 2px; }
+    label { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #cbd5e1; gap: 8px; }
+    input[type="number"], input[type="text"], select { width: 155px; background: #1e293b; border: 1px solid #475569; color: #f8fafc; border-radius: 5px; padding: 4px 7px; font-size: 0.82rem; }
+    input[type="color"] { width: 44px; height: 26px; border: none; background: none; cursor: pointer; }
+    .row { display: flex; gap: 6px; }
+    button { flex: 1; background: #0284c7; color: #fff; border: none; border-radius: 6px; padding: 7px 9px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0369a1; }
+    button.sec { background: #334155; }
+    button.sec:hover { background: #475569; }
+    button.grn { background: #059669; }
+    button.grn:hover { background: #047857; }
+    #viewWrap { flex: 1; position: relative; display: flex; flex-direction: column; }
+    canvas { flex: 1; width: 100%; height: 100%; cursor: grab; display: block; }
+    canvas:active { cursor: grabbing; }
+    #hud { position: absolute; top: 12px; left: 12px; background: rgba(15, 23, 42, 0.88); border: 1px solid #334155; border-radius: 8px; padding: 9px 12px; font-size: 0.8rem; line-height: 1.45; pointer-events: none; }
+    #hint { position: absolute; bottom: 10px; left: 12px; font-size: 0.76rem; color: #94a3b8; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div>
+      <h1>3D Memorial Urn Studio</h1>
+      <div class="sub">Modular Base STL / 3MF Generator &amp; Folder Loader</div>
+    </div>
+
+    <div class="card">
+      <h2>1. Source &amp; Printer Plate</h2>
+      <label>Target Printer
+        <select id="printerSelect">
+          <option value="bambu_a2l">Bambu Lab A2L (4-Col • 330×320×325)</option>
+          <option value="snapmaker_u1">Snapmaker U1 (7-Col • 270×270×270)</option>
+        </select>
+      </label>
+      <label>Source Mode
+        <select id="sourceMode">
+          <option value="generate">Parametric Base Generator</option>
+          <option value="load_stl">Load Saved STL From Folder</option>
+        </select>
+      </label>
+      <div id="genControls" style="display:flex; flex-direction:column; gap:7px;">
+        <label>Category
+          <select id="shapeFamily">
+            <option value="classic">Classic Memorial Urns</option>
+            <option value="amphora">Amphora, Jeannie &amp; Chalices</option>
+            <option value="hourglass">Hourglasses &amp; Eggtimers</option>
+            <option value="modern">Modern &amp; Geometric</option>
+            <option value="architectural">Boxes, Chests &amp; Temples</option>
+            <option value="spiritual">Spiritual, Canopic &amp; Symbolic</option>
+            <option value="keepsake">Keepsakes, Heart &amp; Tealight</option>
+            <option value="nature">Nature, Botanical &amp; Woodland</option>
+          </select>
+        </label>
+        <label>Design Preset <select id="shapePreset"></select></label>
+      </div>
+      <div id="stlLoaderControls" style="display:none; flex-direction:column; gap:7px;">
+        <div class="row">
+          <button type="button" onclick="document.getElementById('stlFileInput').click()">Select STL From Folder...</button>
+        </div>
+        <input type="file" id="stlFileInput" accept=".stl" style="display:none">
+        <div id="loadedFileName" class="sub">No STL loaded yet (e.g. models/frames/...)</div>
+        <label>Scale Multiplier (%) <input type="number" id="stlScalePct" value="100" min="10" max="500" step="1"></label>
+      </div>
+    </div>
+
+    <         <div class="card" id="dimCard">
+      <h2>2. Dimensions &amp; Auto-Sizing</h2>
+      <label>Total Height (mm) <input type="number" id="totalH" value="160" min="40" max="400"></label>
+      <label>Rim / Max Dia (mm) <input type="number" id="rimD" value="145" min="40" max="320"></label>
+      <label>Base Diameter (mm) <input type="number" id="baseD" value="105" min="35" max="300"></label>
+      <label>Wall Thickness (mm) <input type="number" id="wallT" value="4.2" min="1.6" max="12" step="0.2"></label>
+      <label>Solid Core (Slicer Walls) <input type="checkbox" id="solidCore"></label>
+      <div class="row">
+        <input type="number" id="bagW" value="110" title="Bag Width mm" style="width:32%">
+        <input type="number" id="bagD" value="95" title="Bag Depth mm" style="width:32%">
+        <input type="number" id="bagH" value="135" title="Bag Height mm" style="width:32%">
+      </div>
+      <div class="row">
+        <button type="button" class="sec" onclick="autoSizeFromBag()">Fit Ash Bag</button>
+        <input type="number" id="ashKg" value="1.2" step="0.1" min="0.1" max="6" style="width:65px" title="Ash Weight kg">
+        <button type="button" class="sec" onclick="autoSizeFromKg()">Fit kg</button>
+      </div>
+      <div id="urnThreadGauge" style="background:#1e293b; border:1px solid #334155; border-radius:6px; padding:7px 9px; font-size:0.78rem; line-height:1.45; color:#cbd5e1;"></div>
+    </div>
+
+    <div class="card" id="lidCard">
+      <h2>3. Lid &amp; Threads</h2>
+      <label>Closure Type
+        <select id="lidType">
+          <option value="screw">External Screw Thread</option>
+          <option value="screw_internal">Internal Screw Plug</option>
+          <option value="press">Friction / Glue Cap</option>
+          <option value="none">No Lid (Open Vessel)</option>
+        </select>
+      </label>
+      <label>Lid Top Style
+        <select id="lidCrown">
+          <option value="dome">Classic Dome</option>
+          <option value="finial">Stepped Finial</option>
+          <option value="flat">Flat Top (For Figurine)</option>
+          <option value="tealight">Tealight Candle Cup</option>
+          <option value="pagoda">Pagoda Spire</option>
+          <option value="crown">Royal Crown Spire</option>
+        </select>
+      </label>
+      <label>Thread Clearance (mm) <input type="number" id="clearance" value="0" min="0" max="1.5" step="0.05"></label>
+      <div id="lidThreadGauge" style="background:#1e293b; border:1px solid #334155; border-radius:6px; padding:7px 9px; font-size:0.78rem; line-height:1.45; color:#cbd5e1;"></div>
+    </div>
+
+    <div class="card" id="hgCard" style="display:none;">
+      <h2>4. Frames &amp; Stands (models/frames)</h2>
+      <label>Frame Pillars
+        <select id="postCount">
+          <option value="0">None (Vessel Only)</option>
+          <option value="2">2 Side Pillars / Stand</option>
+          <option value="3">3 Turned Pillars</option>
+          <option value="4">4 Corner Pillars</option>
+        </select>
+      </label>
+      <label>Frame / Stand Style
+        <select id="postStyle">
+          <option value="cylinder">Smooth Columns</option>
+          <option value="ornate">Turned Balusters</option>
+          <option value="twisted">Spiral Twist</option>
+          <option value="swing_gimbal">Rotating Swing Gimbal Stand</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="card" id="textCard">
+      <h2>4B. 3D Text Part (Preview &amp; Merge)</h2>
+      <label>Enable 3D Text Part <input type="checkbox" id="showApprovalText" checked></label>
+      <label>Line 1 <input type="text" id="txtLine1" value="In Loving Memory"></label>
+      <label>Line 2 <input type="text" id="txtLine2" value="1948 – 2026"></label>
+      <label>Font Style
+        <select id="txtFont">
+          <option value="Georgia">Georgia (Serif)</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Brush Script MT">Brush Script (Cursive)</option>
+          <option value="Garamond">Garamond</option>
+          <option value="Arial">Arial (Clean Sans)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>Size (mm) <input type="number" id="txtSize" value="11" min="5" max="28" style="width:62px"></label>
+        <label>Height (%) <input type="number" id="txtYPct" value="55" min="15" max="85" style="width:62px"></label>
+      </div>
+      <div class="row">
+        <label>Text Color <input type="color" id="colText" value="#fbbf24"></label>
+        <label>Angle (°) <input type="number" id="txtRotDeg" value="0" min="-180" max="180" style="width:62px"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>5. Colors &amp; Multi-Color Export</h2>
+      <div class="row">
+        <label>Body <input type="color" id="colBody" value="#3b82f6"></label>
+        <label>Lid / Frame <input type="color" id="colLid" value="#cbd5e1"></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="explodedView"> Exploded</label>
+        <label><input type="checkbox" id="crossSection"> Cutaway</label>
+      </div>
+      <label>Export Filename <input type="text" id="fileNameInput" value="memorial_urn"></label>
+      <div class="row">
+        <button type="button" class="grn" onclick="export3MF()">Export 3MF (Colors)</button>
+        <button type="button" class="sec" onclick="exportSTL()">STL ZIP</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="viewWrap">
+    <div id="hud">
+      <strong>Volume:</strong> <span id="volReadout">0.00 L</span> | <strong>Size:</strong> <span id="dimReadout">0 × 0 mm</span><br>
+      <span id="statusReadout">Ready</span>
+    </div>
+    <canvas id="c"></canvas>
+    <div id="hint">Drag to rotate • Scroll to zoom • Assemble _body + _text in Bambu Studio or Snorca</div>
+  </div>
+
+  <script src="presets.js"></script>
+  <script src="geometry.js"></script>
+  <script src="frame.js"></script>
+  <script src="stl_loader.js"></script>
+  <script src="exporter.js"></script>
+  <script src="text.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
